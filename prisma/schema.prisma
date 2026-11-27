@@ -1,0 +1,90 @@
+// Prisma schema for Bijoy Typing Tutor & Speed Test
+// Compatible with MySQL (XAMPP default: root@localhost:3306)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String           @id @default(uuid())
+  name           String
+  email          String           @unique
+  passwordHash   String
+  role           String           @default("user") // "user" | "admin"
+  status         String           @default("active") // "active" | "pending"
+  streakDays     Int              @default(0)
+  lastActiveDate DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  progress       LessonProgress[]
+  testResults    TestResult[]
+
+  @@index([email])
+}
+
+model Lesson {
+  id           String           @id @default(uuid())
+  title        String
+  titleBn      String
+  moduleNumber Int // 1: Home Row, 2: Vowels/Kar, 3: Conjuncts, 4: Numbers/Punc, 5: Real Paragraphs
+  orderIndex   Int
+  targetText   String           @db.Text
+  difficulty   String           @default("beginner") // "beginner" | "intermediate" | "advanced"
+  description  String?
+  keyFocus     String? // e.g. "j, k, l, f, d"
+  createdAt    DateTime         @default(now())
+  progress     LessonProgress[]
+
+  @@index([moduleNumber, orderIndex])
+}
+
+model LessonProgress {
+  id            String    @id @default(uuid())
+  userId        String
+  lessonId      String
+  completed     Boolean   @default(false)
+  bestWpm       Float     @default(0)
+  bestAccuracy  Float     @default(0)
+  attempts      Int       @default(0)
+  lastAttemptAt DateTime?
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson        Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([userId])
+}
+
+model TestResult {
+  id              String   @id @default(uuid())
+  userId          String?
+  testType        String // "timed_1m" | "timed_3m" | "timed_5m" | "timed_10m" | "custom" | "lesson" | "game"
+  targetTitle     String?
+  wpm             Float
+  cpm             Float
+  accuracy        Float
+  durationSeconds Int
+  mistakesCount   Int
+  missedKeysJson  String?  @db.Text // JSON string of missed keys or conjuncts
+  completedAt     DateTime @default(now())
+  user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([completedAt])
+}
+
+model PracticeParagraph {
+  id          String   @id @default(uuid())
+  title       String
+  category    String // "editorial" | "government" | "literature" | "general"
+  content     String   @db.Text
+  wordCount   Int      @default(0)
+  difficulty  String   @default("intermediate")
+  isApproved  Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
